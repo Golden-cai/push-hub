@@ -1,0 +1,371 @@
+[
+  {
+    "type": "pushplus",
+    "label": "PushPlus（微信）",
+    "help": "微信扫码登录 pushplus.plus，在“发送消息 → 一对一消息”复制 token。",
+    "fields": [
+      {
+        "key": "token",
+        "label": "Token"
+      },
+      {
+        "key": "topic",
+        "label": "群组编码",
+        "required": false
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "https://www.pushplus.plus/send",
+      "body_type": "json",
+      "body": {
+        "token": "{{ token }}",
+        "title": "{{ title }}",
+        "content": "{{ markdown }}",
+        "template": "markdown",
+        "topic": "{{ topic }}"
+      }
+    },
+    "success": {
+      "path": "code",
+      "equals": 200
+    },
+    "error_path": "msg"
+  },
+  {
+    "type": "serverchan",
+    "label": "Server酱（微信 / Server酱³ App）",
+    "help": "sct.ftqq.com 获取 SendKey（SCT 开头，推送到微信服务号）；或 sc3.ft07.com 获取 Server酱³ SendKey（sctp 开头，推送到其 App）。会根据前缀自动选择接口。",
+    "fields": [
+      {
+        "key": "sendkey",
+        "label": "SendKey"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "{% if sendkey.startswith('sctp') %}https://{{ sendkey[4:].split('t')[0] }}.push.ft07.com/send/{{ sendkey }}.send{% else %}https://sctapi.ftqq.com/{{ sendkey }}.send{% endif %}",
+      "body_type": "form",
+      "body": {
+        "title": "{{ title | truncate(32, true, '…', 0) }}",
+        "desp": "{% if title | length > 32 %}**{{ title }}**\n\n{% endif %}{{ markdown }}"
+      }
+    },
+    "success": {
+      "path": "code",
+      "equals": 0
+    },
+    "error_path": "message"
+  },
+  {
+    "type": "wxpusher_app",
+    "label": "WxPusher 标准推送（推到微信公众号）",
+    "help": "① 登录 wxpusher.zjiecode.com/admin 创建应用，复制 appToken（AT_ 开头）；② 用微信扫这个应用的关注二维码，在公众号菜单“我的 → 我的UID”查看 UID（UID_ 开头）。必须扫码关注了该应用才能收到。",
+    "fields": [
+      {
+        "key": "app_token",
+        "label": "appToken",
+        "placeholder": "AT_xxx"
+      },
+      {
+        "key": "uid",
+        "label": "UID",
+        "placeholder": "UID_xxx"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "https://wxpusher.zjiecode.com/api/send/message",
+      "body_type": "json",
+      "body": {
+        "appToken": "{{ app_token }}",
+        "uids": [
+          "{{ uid }}"
+        ],
+        "summary": "{{ title | truncate(100, true, '…', 0) }}",
+        "content": "## {{ title }}\n\n{{ markdown }}",
+        "contentType": 3,
+        "url": "{{ url }}"
+      }
+    },
+    "success": {
+      "path": "data.0.code",
+      "equals": 1000
+    },
+    "error_path": [
+      "data.0.status",
+      "msg"
+    ]
+  },
+  {
+    "type": "wxpusher",
+    "label": "WxPusher 极简推送（SPT，推到 App）",
+    "help": "扫码获取 SPT（wxpusher.zjiecode.com/docs 的“极简推送”）。实测：消息推送到 WxPusher App（华为应用市场有纯鸿蒙版，走系统通知），不会推到微信公众号；也可在 App 里绑定微信 ClawBot（每次激活后 24 小时最多 10 条）。要在微信公众号收消息，请再加一个“WxPusher 标准推送”通道。",
+    "fields": [
+      {
+        "key": "spt",
+        "label": "SPT",
+        "placeholder": "SPT_xxx"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "https://wxpusher.zjiecode.com/api/send/message/simple-push",
+      "body_type": "json",
+      "body": {
+        "spt": "{{ spt }}",
+        "summary": "{{ title | truncate(20, true, '…', 0) }}",
+        "content": "## {{ title }}\n\n{{ markdown }}",
+        "contentType": 3,
+        "url": "{{ url }}"
+      }
+    },
+    "success": {
+      "path": "code",
+      "equals": 1000
+    },
+    "error_path": "msg"
+  },
+  {
+    "type": "meow",
+    "label": "MeoW（鸿蒙手机通知）",
+    "help": "在华为应用市场安装 MeoW，App 里设置一个昵称，把昵称填在这里。注意：MeoW 服务端规定同一 IP 一天内 3 次发给不存在的昵称会被封禁，请仔细核对昵称后再点“测试”。",
+    "fields": [
+      {
+        "key": "nickname",
+        "label": "MeoW 昵称"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "https://api.chuckfang.com/{{ nickname | urlpath }}/{{ title | urlpath }}{% if url %}?url={{ url | urlpath }}{% endif %}",
+      "body_type": "text",
+      "body": "{{ content }}"
+    },
+    "success": {
+      "path": "status",
+      "equals": 200
+    },
+    "error_path": "msg"
+  },
+  {
+    "type": "bark",
+    "label": "Bark（iPhone）",
+    "help": "iPhone 安装 Bark，复制 App 里显示的设备 Key。自建服务器可填服务器地址。",
+    "fields": [
+      {
+        "key": "device_key",
+        "label": "设备 Key"
+      },
+      {
+        "key": "server",
+        "label": "服务器地址",
+        "placeholder": "默认 https://api.day.app",
+        "required": false
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "{{ (server or 'https://api.day.app').rstrip('/') }}/push",
+      "body_type": "json",
+      "body": {
+        "device_key": "{{ device_key }}",
+        "title": "{{ title }}",
+        "body": "{{ content }}",
+        "url": "{{ url }}",
+        "group": "PushHub"
+      }
+    },
+    "success": {
+      "path": "code",
+      "equals": 200
+    },
+    "error_path": "message"
+  },
+  {
+    "type": "ntfy",
+    "label": "ntfy（安卓 / iOS / 桌面）",
+    "help": "安装 ntfy App 并订阅一个不易猜到的主题名。自建服务器可填地址和访问令牌。",
+    "fields": [
+      {
+        "key": "topic",
+        "label": "主题"
+      },
+      {
+        "key": "server",
+        "label": "服务器地址",
+        "placeholder": "默认 https://ntfy.sh",
+        "required": false
+      },
+      {
+        "key": "token",
+        "label": "访问令牌",
+        "required": false
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "{{ (server or 'https://ntfy.sh').rstrip('/') }}/",
+      "headers": {
+        "Authorization": "{% if token %}Bearer {{ token }}{% endif %}"
+      },
+      "body_type": "json",
+      "body": {
+        "topic": "{{ topic }}",
+        "title": "{{ title }}",
+        "message": "{{ content }}",
+        "click": "{{ url }}",
+        "markdown": true
+      }
+    }
+  },
+  {
+    "type": "gotify",
+    "label": "Gotify（自建）",
+    "help": "Gotify 服务端创建一个 Application，复制它的 Token。",
+    "fields": [
+      {
+        "key": "server",
+        "label": "服务器地址",
+        "placeholder": "https://gotify.example.com"
+      },
+      {
+        "key": "token",
+        "label": "App Token"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "{{ server.rstrip('/') }}/message?token={{ token | urlpath }}",
+      "body_type": "json",
+      "body": {
+        "title": "{{ title }}",
+        "message": "{{ markdown }}",
+        "priority": 5,
+        "extras": {
+          "client::display": {
+            "contentType": "text/markdown"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "wecom_bot",
+    "label": "企业微信群机器人",
+    "help": "企业微信群 → 添加群机器人，复制 Webhook 地址。",
+    "fields": [
+      {
+        "key": "webhook",
+        "label": "Webhook 地址",
+        "placeholder": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..."
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "{{ webhook }}",
+      "body_type": "json",
+      "body": {
+        "msgtype": "markdown",
+        "markdown": {
+          "content": "**{{ title }}**\n{{ markdown | truncate(3900, true, '…', 0) }}"
+        }
+      }
+    },
+    "success": {
+      "path": "errcode",
+      "equals": 0
+    },
+    "error_path": "errmsg"
+  },
+  {
+    "type": "dingtalk_bot",
+    "label": "钉钉群机器人",
+    "help": "钉钉群 → 智能群助手 → 添加自定义机器人。安全设置选“加签”时把密钥（SEC 开头）填上。",
+    "fields": [
+      {
+        "key": "access_token",
+        "label": "access_token",
+        "placeholder": "Webhook 地址里 access_token= 后面的部分"
+      },
+      {
+        "key": "secret",
+        "label": "加签密钥",
+        "required": false
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "https://oapi.dingtalk.com/robot/send?access_token={{ access_token }}{% if secret %}&timestamp={{ now_ms }}&sign={{ hmac_sha256_b64(secret, now_ms ~ '\n' ~ secret) | urlpath }}{% endif %}",
+      "body_type": "json",
+      "body": {
+        "msgtype": "markdown",
+        "markdown": {
+          "title": "{{ title }}",
+          "text": "### {{ title }}\n\n{{ markdown }}"
+        }
+      }
+    },
+    "success": {
+      "path": "errcode",
+      "equals": 0
+    },
+    "error_path": "errmsg"
+  },
+  {
+    "type": "feishu_bot",
+    "label": "飞书群机器人",
+    "help": "飞书群 → 设置 → 群机器人 → 添加自定义机器人，复制 Webhook 地址；开启“签名校验”时填上密钥。",
+    "fields": [
+      {
+        "key": "webhook",
+        "label": "Webhook 地址",
+        "placeholder": "https://open.feishu.cn/open-apis/bot/v2/hook/..."
+      },
+      {
+        "key": "secret",
+        "label": "签名密钥",
+        "required": false
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "{{ webhook }}",
+      "body_type": "json",
+      "body": {
+        "timestamp": "{% if secret %}{{ now_ts }}{% endif %}",
+        "sign": "{% if secret %}{{ hmac_sha256_b64(now_ts ~ '\n' ~ secret, '') }}{% endif %}",
+        "msg_type": "text",
+        "content": {
+          "text": "{{ text }}"
+        }
+      }
+    },
+    "success": {
+      "path": "code",
+      "equals": 0
+    },
+    "error_path": "msg"
+  },
+  {
+    "type": "webhook",
+    "label": "通用 Webhook",
+    "help": "以 JSON {title, content, url} POST 到指定地址，便于对接其他系统。",
+    "fields": [
+      {
+        "key": "endpoint",
+        "label": "URL"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "url": "{{ endpoint }}",
+      "body_type": "json",
+      "body": {
+        "title": "{{ title }}",
+        "content": "{{ content }}",
+        "url": "{{ url }}"
+      }
+    }
+  }
+]

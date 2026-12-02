@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}PushHub{% endblock %} · 消息中控</title>
+<style>
+:root{--fg:#1f2328;--muted:#656d76;--line:#d0d7de;--bg:#f6f8fa;--accent:#0969da;--ok:#1a7f37;--bad:#cf222e}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg)}
+header{background:#24292f;color:#fff;padding:0 20px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+header .brand{font-weight:600;margin-right:16px;padding:12px 0}
+header a{color:#d0d7de;text-decoration:none;padding:12px 10px;display:inline-block}
+header a.on,header a:hover{color:#fff;box-shadow:inset 0 -2px #fff}
+header .sep{width:1px;height:18px;background:#57606a;margin:0 6px}
+main{max-width:1100px;margin:20px auto;padding:0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:16px}
+.card h2,.card h3{margin:0 0 12px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.stat b{font-size:26px;display:block}
+.muted{color:var(--muted)} .ok{color:var(--ok)} .bad{color:var(--bad)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #eaeef2;vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:13px}
+input[type=text],input[type=password],input[type=number],input[type=datetime-local],select,textarea{
+ width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+textarea{min-height:70px}
+label{display:block;margin:8px 0 4px;font-weight:500}
+.inline{display:inline}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:160px}
+button,.btn{padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:#f6f8fa;cursor:pointer;font:inherit;color:var(--fg);text-decoration:none;display:inline-block}
+button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--bad)}
+button.small,.btn.small{padding:2px 8px;font-size:12px}
+.msg{background:#ddf4ff;border:1px solid #54aeff66;padding:8px 12px;border-radius:6px;margin-bottom:16px}
+.tag{display:inline-block;padding:0 6px;border-radius:10px;background:#eaeef2;font-size:12px;margin-right:4px}
+.tag.on{background:#dafbe1;color:var(--ok)} .tag.off{background:#ffebe9;color:var(--bad)}
+pre{white-space:pre-wrap;background:#f6f8fa;padding:8px;border-radius:6px;font-size:12px;max-height:240px;overflow:auto}
+.checks label{display:inline-block;font-weight:normal;margin-right:14px}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">📮 PushHub</span>
+  <a href="/" class="{{ 'on' if path == '/' }}">首页</a>
+  <a href="/channels" class="{{ 'on' if path.startswith('/channels') }}">推送通道</a>
+  <a href="/channel-types" class="{{ 'on' if path.startswith('/channel-types') }}">通道类型</a>
+  <a href="/logs" class="{{ 'on' if path.startswith('/logs') }}">推送记录</a>
+  <a href="/plugins" class="{{ 'on' if path.startswith('/plugins') }}">插件</a>
+  {% if nav_plugins %}<span class="sep"></span>{% endif %}
+  {% for p in nav_plugins %}{% for label, sub in p.instance.nav %}
+  <a href="/p/{{ p.id }}{{ sub }}" class="{{ 'on' if path == '/p/' ~ p.id ~ sub }}">{{ label }}</a>
+  {% endfor %}{% endfor %}
+</header>
+<main>
+{% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
+{% block content %}{% endblock %}
+<p class="muted" style="text-align:center;font-size:12px">PushHub v{{ version }}</p>
+</main>
+</body>
+</html>

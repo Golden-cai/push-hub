@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}插件{% endblock %}
+{% block content %}
+{% for it in items %}{% set p = it.info %}
+<div class="card">
+  <h3>{{ p.name }} <span class="muted" style="font-weight:normal">{{ p.id }} · v{{ p.manifest.get('version', '?') }}</span>
+    {% if p.error %}<span class="tag off">加载失败</span>{% elif it.enabled %}<span class="tag on">已启用</span>{% else %}<span class="tag">未启用</span>{% endif %}
+  </h3>
+  <p>{{ p.manifest.get('description', '') }}</p>
+  {% if p.error %}<pre>{{ p.error }}</pre>{% else %}
+  <form class="inline" method="post" action="/plugins/{{ p.id }}/toggle"><button class="small {{ '' if it.enabled else 'primary' }}">{{ '停用' if it.enabled else '启用' }}</button></form>
+  {% if p.instance.settings %}<a class="btn small" href="/plugins/{{ p.id }}/settings">设置</a>{% endif %}
+  {% if it.enabled %}
+    {% for label, sub in p.instance.nav %}<a class="btn small" href="/p/{{ p.id }}{{ sub }}">{{ label }}</a> {% endfor %}
+    <form class="inline" method="post" action="/plugins/{{ p.id }}/run"><button class="small" title="立即执行一次定时任务">立即执行</button></form>
+  {% endif %}
+  {% if p.last_tick_error %}<p class="bad">最近一次执行出错：</p><pre>{{ p.last_tick_error }}</pre>{% endif %}
+  {% endif %}
+  {% if allow_upload %}
+  <form class="inline" method="post" action="/plugins/{{ p.id }}/uninstall"
+        onsubmit="return confirm('卸载插件 {{ p.name }}？插件文件会被删除，数据和设置保留。')"><button class="small danger">卸载</button></form>
+  {% endif %}
+</div>
+{% else %}
+<div class="card muted">没有发现插件。</div>
+{% endfor %}
+<div class="card">
+  <h3>安装插件</h3>
+  {% if allow_upload %}
+  <form method="post" action="/plugins/upload" enctype="multipart/form-data">
+    <input type="file" name="file" accept=".zip" required>
+    <button class="primary">上传并安装</button>
+  </form>
+  <p class="muted">上传插件 zip（里面包含 <code>plugin.json</code> 的插件目录），安装后立即生效，无需重启。
+  插件是会在本机运行的代码，只安装你信任的插件。升级插件：先卸载，再上传新版本。</p>
+  {% else %}
+  <p class="muted">网页安装已关闭（config.json 中 <code>allow_plugin_upload</code> 为 false）。
+  请在服务器上运行 <code>python manage.py plugin install &lt;插件目录或 zip&gt;</code> 后重启服务。</p>
+  {% endif %}
+</div>
+{% endblock %}

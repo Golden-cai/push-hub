@@ -1,0 +1,8 @@
+{
+  "id": "reminders",
+  "name": "待办与备忘",
+  "version": "0.1.0",
+  "description": "记录待办和备忘，支持定时提醒与按天/工作日/周/月/年重复，可选每日早报汇总当天待办。",
+  "entry": "plugin:RemindersPlugin",
+  "default_enabled": true
+}

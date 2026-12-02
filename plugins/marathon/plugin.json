@@ -1,0 +1,8 @@
+{
+  "id": "marathon",
+  "name": "马拉松赛事",
+  "version": "0.1.0",
+  "description": "定时抓取中国田协认证赛事（runchina.org.cn 赛事日历），新赛事上架、关注赛事的报名/抽签/比赛日提醒推送给你。",
+  "entry": "plugin:MarathonPlugin",
+  "default_enabled": true
+}

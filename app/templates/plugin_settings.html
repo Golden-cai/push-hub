@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ info.name }} 设置{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>{{ info.name }} · 设置</h2>
+  <form method="post">
+  {% for f in fields %}{% set v = values[f.key] %}
+    {% if f.type == 'bool' %}
+      <label class="checks"><label><input type="checkbox" name="{{ f.key }}" value="1" {{ 'checked' if v in ('1','true','on') }}> {{ f.label }}</label></label>
+    {% else %}
+      <label>{{ f.label }}</label>
+      {% if f.type == 'textarea' %}<textarea name="{{ f.key }}">{{ v }}</textarea>
+      {% elif f.type == 'multiselect' %}{% set chosen = v.split(',') %}
+        <div class="checks">{% for o in f.options %}<label><input type="checkbox" name="{{ f.key }}" value="{{ o }}" {{ 'checked' if o in chosen }}> {{ o }}</label>{% endfor %}</div>
+      {% else %}<input type="{{ 'number' if f.type == 'number' else 'text' }}" name="{{ f.key }}" value="{{ v }}">{% endif %}
+    {% endif %}
+    {% if f.help %}<div class="muted">{{ f.help }}</div>{% endif %}
+  {% endfor %}
+  <p><button class="primary">保存</button> <a class="btn" href="/plugins">返回</a></p>
+  </form>
+</div>
+{% endblock %}

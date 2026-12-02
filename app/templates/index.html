@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+{% block title %}看板{% endblock %}
+{% block content %}
+<style>
+.viz-root{
+  --surface-1:#ffffff; --text-primary:#191919; --text-secondary:#666666;
+  --grid:#e7e7e7; --baseline:#c2c2c2;
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894;
+  --series-4:#f2a600; --series-5:#ee7fac; --series-6:#008a17;
+  --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d;
+  --delta-good:#006c10;
+}
+.filters{display:flex;gap:6px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.filters a{padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--fg);text-decoration:none}
+.filters a.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.filters .now{margin-left:auto;color:var(--muted);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:16px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.tile .label{color:var(--text-secondary);font-size:13px}
+.tile .value{font-size:28px;font-weight:600;line-height:1.3;color:var(--text-primary)}
+.tile .value small{font-size:15px;font-weight:500;color:var(--text-secondary);margin-left:2px}
+.tile .sub{font-size:13px;color:var(--text-secondary)}
+.delta-up-good{color:var(--delta-good)} .delta-down-bad{color:var(--critical)}
+.status{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+.status i{font-style:normal;display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;
+  font-size:11px;font-weight:700;color:#fff;background:#8c959f}
+.status.good i{background:var(--good)} .status.warning i{background:var(--warning);color:#0b0b0b}
+.status.critical i{background:var(--critical)}
+.dash{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.dash{grid-template-columns:1fr}}
+.card h2 .hint{font-weight:normal;font-size:13px;color:var(--text-secondary);margin-left:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--text-secondary);margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend b{width:10px;height:10px;border-radius:2px;display:inline-block}
+#trend{position:relative}
+#trend svg{display:block;width:100%;overflow:visible}
+#trend .band{fill:transparent;cursor:default;outline:none}
+#trend .band:hover,#trend .band:focus{fill:rgba(11,11,11,.04)}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid rgba(11,11,11,.12);border-radius:8px;
+  box-shadow:0 4px 16px rgba(0,0,0,.08);padding:8px 10px;font-size:13px;min-width:150px;display:none;z-index:5}
+.tip .h{color:var(--text-secondary);margin-bottom:4px}
+.tip .r{display:flex;align-items:center;gap:8px;line-height:1.7}
+.tip .r i{width:12px;height:2px;border-radius:1px;display:inline-block}
+.tip .r strong{min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
+.tip .t{border-top:1px solid #eaeef2;margin-top:4px;padding-top:4px}
+.empty{color:var(--text-secondary);padding:40px 0;text-align:center}
+.agenda .day{font-size:13px;color:var(--text-secondary);margin:10px 0 4px;font-weight:600}
+.agenda .day:first-child{margin-top:0}
+.agenda .it{display:flex;gap:10px;align-items:baseline;padding:3px 0}
+.agenda .it .tm{width:44px;flex:none;color:var(--text-secondary);font-variant-numeric:tabular-nums;font-size:13px}
+.agenda .it a{color:var(--fg);text-decoration:none} .agenda .it a:hover{color:var(--accent)}
+.health td{vertical-align:middle}
+.health .err{color:var(--text-secondary);font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.scroll-x{overflow-x:auto}
+.health td:first-child{min-width:130px}
+.health th,.health td.num,.health td.muted,.recent th,.recent td:first-child{white-space:nowrap}
+/* 窄屏：时间线（最常用）排到趋势图前面 */
+@media (max-width:900px){.dash>.side{order:-1}}
+</style>
+
+<div class="viz-root">
+  <nav class="filters" aria-label="时间范围">
+    {% for k, (label, _) in ranges.items() %}
+      <a href="/?range={{ k }}" class="{{ 'on' if k == period.key }}" {{ 'aria-current=page' if k == period.key }}>{{ label }}</a>
+    {% endfor %}
+    <span class="now">更新于 {{ now.strftime('%m-%d %H:%M') }}</span>
+  </nav>
+
+  {# ---------- KPI ---------- #}
+  {% set k = kpi %}
+  <div class="kpis">
+    <div class="tile">
+      <div class="label">消息数 · {{ period.label }}</div>
+      <div class="value">{{ '{:,}'.format(k.messages) }}</div>
+      {% set d = k.messages - k.messages_prev %}
+      <div class="sub">比上一时段 {{ '+' if d > 0 }}{{ d if d != 0 else '持平' }}{% if d != 0 %} 条{% endif %}</div>
+    </div>
+    <div class="tile">
+      <div class="label">送达率 · {{ period.label }}</div>
+      <div class="value">{% if k.rate is not none %}{{ k.rate }}<small>%</small>{% else %}–{% endif %}</div>
+      <div class="sub">
+        {% if k.rate is not none and k.rate_prev is not none and k.rate != k.rate_prev %}
+          {% set dr = (k.rate - k.rate_prev) | round(1) %}
+          <span class="{{ 'delta-up-good' if dr > 0 else 'delta-down-bad' }}">{{ '▲' if dr > 0 else '▼' }} {{ dr | abs }} 个百分点</span> ·
+        {% endif %}
+        {% if k.failed %}<a href="/logs?failed=1">{{ k.failed }} 条在所有通道都失败</a>{% elif k.messages %}每条都至少送达一个通道{% else %}暂无消息{% endif %}
+      </div>
+    </div>
+    <div class="tile">
+      <div class="label">推送通道</div>
+      <div class="value">{{ enabled_channels }}<small>个启用</small></div>
+      <div class="sub">
+        {% if not health %}<a href="/channels">还没有通道，去添加 →</a>
+        {% elif health_critical %}<span class="status critical"><i>✕</i>{{ health_critical }} 个通道最近一次失败</span>
+        {% elif health_bad %}<span class="status warning"><i>!</i>{{ health_bad }} 个通道有失败</span>
+        {% else %}<span class="status good"><i>✓</i>全部正常</span>{% endif %}
+      </div>
+    </div>
+    <div class="tile">
+      <div class="label">未来 {{ agenda.days }} 天</div>
+      <div class="value">{{ agenda.count }}<small>个节点</small></div>
+      <div class="sub">
+        {% if agenda.overdue %}<span class="status critical"><i>!</i>逾期 {{ agenda.overdue | length }} 项</span>
+        {% else %}报名、比赛日和待办提醒{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="dash">
+    <div>
+      {# ---------- 趋势 ---------- #}
+      <div class="card">
+        <h2>推送趋势<span class="hint">每{{ '小时' if trend.hourly else '天' }}消息数，按来源</span></h2>
+        {% set any_data = trend.rows | sum(attribute='total') > 0 %}
+        {% if any_data %}
+        <div class="legend">
+          {% for s in trend.series %}{% if s.total > 0 %}
+            <span><b style="background:var(--series-{{ loop.index }})"></b>{{ s.name }}</span>
+          {% endif %}{% endfor %}
+        </div>
+        <div id="trend" role="img" aria-label="{{ period.label }}推送趋势柱状图，详见下方表格视图"></div>
+        <script type="application/json" id="trend-data">{{ trend | tojson }}</script>
+        <details style="margin-top:8px">
+          <summary class="muted">表格视图</summary>
+          <table>
+            <tr><th>{{ '时段' if trend.hourly else '日期' }}</th>{% for s in trend.series %}<th class="num">{{ s.name }}</th>{% endfor %}<th class="num">合计</th><th class="num">失败</th></tr>
+            {% for r in trend.rows if r.total %}
+            <tr><td>{{ r.label }}</td>{% for v in r['values'] %}<td class="num">{{ v }}</td>{% endfor %}
+              <td class="num"><b>{{ r.total }}</b></td><td class="num">{{ r.failed or '' }}</td></tr>
+            {% endfor %}
+          </table>
+        </details>
+        {% else %}
+        <div class="empty">{{ period.label }}还没有推送</div>
+        {% endif %}
+      </div>
+
+      {# ---------- 通道健康 ---------- #}
+      <div class="card">
+        <h2>通道健康<span class="hint">{{ period.label }}，按每次发送统计</span> <a class="btn small" href="/channels">管理</a></h2>
+        {% if health %}
+        <div class="scroll-x"><table class="health">
+          <tr><th>通道</th><th>状态</th><th class="num">成功</th><th class="num">失败</th><th>最近送达</th><th>最近错误</th></tr>
+          {% for h in health %}
+          <tr>
+            <td>{{ h.name }}<div class="muted" style="font-size:12px">{{ h.type }}</div></td>
+            <td><span class="status {{ h.status[0] }}"><i>{{ h.status[1] }}</i>{{ h.status[2] }}</span></td>
+            <td class="num">{{ h.ok }}</td>
+            <td class="num">{{ h.failed or '' }}</td>
+            <td class="muted">{{ h.last_ok[5:] if h.last_ok else '—' }}</td>
+            <td><div class="err" title="{{ h.last_err_at }} {{ h.last_err }}">{{ h.last_err or '' }}</div></td>
+          </tr>
+          {% endfor %}
+        </table></div>
+        {% else %}
+        <div class="empty">还没有推送通道。<a href="/channels">添加一个 →</a></div>
+        {% endif %}
+      </div>
+
+      {# ---------- 最近推送 ---------- #}
+      <div class="card">
+        <h2>最近推送 <a class="btn small" href="/logs">全部</a></h2>
+        <div class="scroll-x recent">{% include "_log_table.html" %}</div>
+      </div>
+    </div>
+
+    <div class="side">
+      {# ---------- 即将到来 ---------- #}
+      <div class="card agenda">
+        <h2>即将到来<span class="hint">未来 {{ agenda.days }} 天</span></h2>
+        {% if agenda.overdue %}
+          <div class="day"><span class="status critical"><i>!</i>已逾期</span></div>
+          {% for x in agenda.overdue %}
+          <div class="it"><span class="tm">{{ x.item.time.strftime('%m-%d') }}</span>
+            <span><a href="{{ x.item.link or '#' }}">{{ x.item.title }}</a> <span class="tag">{{ x.item.tag }}</span></span></div>
+          {% endfor %}
+        {% endif %}
+        {% for head, entries in agenda.groups.items() %}
+          <div class="day">{{ head }}</div>
+          {% for x in entries %}
+          <div class="it"><span class="tm">{{ '全天' if x.item.all_day else x.item.time.strftime('%H:%M') }}</span>
+            <span><a href="{{ x.item.link or '#' }}">{{ x.item.title }}</a> <span class="tag">{{ x.item.tag }}</span></span></div>
+          {% endfor %}
+        {% endfor %}
+        {% if not agenda.overdue and not agenda.groups %}
+          <div class="muted">接下来 {{ agenda.days }} 天没有安排。关注赛事并填写报名时间，或添加待办，就会出现在这里。</div>
+        {% endif %}
+      </div>
+
+      {# ---------- 插件摘要 ---------- #}
+      {% for c in cards %}
+      <div class="card">
+        <h3>{% if c.link %}<a href="{{ c.link }}">{{ c.title }}</a>{% else %}{{ c.title }}{% endif %}</h3>
+        {% for line in c.lines %}<div style="font-size:13px">{{ line }}</div>{% else %}<div class="muted">暂无</div>{% endfor %}
+      </div>
+      {% endfor %}
+
+      {# ---------- 快速发送 ---------- #}
+      <div class="card">
+        <details>
+          <summary><b>快速发送</b></summary>
+          <form method="post" action="/send" style="margin-top:8px">
+            <input type="text" name="title" placeholder="标题" required>
+            <label></label>
+            <textarea name="content" placeholder="内容（支持 Markdown，部分通道按纯文本显示）"></textarea>
+            <p><button class="primary">发送到所有通道</button></p>
+          </form>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById('trend');
+  var src = document.getElementById('trend-data');
+  if (!root || !src) return;
+  var data = JSON.parse(src.textContent);
+  var css = getComputedStyle(root);
+  var colors = data.series.map(function (_, i) { return css.getPropertyValue('--series-' + (i + 1)).trim() || '#8c959f'; });
+  var NS = 'http://www.w3.org/2000/svg';
+  var tip = document.createElement('div'); tip.className = 'tip'; root.appendChild(tip);
+
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  // 整数刻度：步长取 1/2/5×10^k 中最小的、使刻度不超过 5 段的那个（消息数不出现小数刻度）
+  function niceScale(v) {
+    v = Math.max(v, 1);
+    for (var p = 1; ; p *= 10) {
+      var steps = [1, 2, 5];
+      for (var i = 0; i < steps.length; i++) {
+        var st = steps[i] * p, cnt = Math.ceil(v / st);
+        if (cnt <= 5) return {step: st, ticks: Math.max(cnt, 1)};
+      }
+    }
+  }
+  // 顶端 4px 圆角、底边方角的柱子
+  function colPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h);
+    return 'M' + x + ',' + (y + h) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y +
+           'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z';
+  }
+
+  function showTip(row, bandX, bandW, W) {
+    tip.textContent = '';
+    var h = document.createElement('div'); h.className = 'h'; h.textContent = row.label; tip.appendChild(h);
+    data.series.forEach(function (s, i) {
+      if (!row.values[i]) return;
+      var r = document.createElement('div'); r.className = 'r';
+      var key = document.createElement('i'); key.style.background = colors[i];
+      var v = document.createElement('strong'); v.textContent = row.values[i];
+      var n = document.createElement('span'); n.textContent = s.name;
+      r.appendChild(key); r.appendChild(v); r.appendChild(n); tip.appendChild(r);
+    });
+    var t = document.createElement('div'); t.className = 'r t';
+    var tv = document.createElement('strong'); tv.textContent = row.total;
+    var tn = document.createElement('span'); tn.textContent = '合计' + (row.failed ? '（失败 ' + row.failed + '）' : '');
+    t.appendChild(document.createElement('i')); t.appendChild(tv); t.appendChild(tn); tip.appendChild(t);
+    tip.style.display = 'block';
+    var left = bandX + bandW + 8;
+    if (left + tip.offsetWidth > W) left = Math.max(0, bandX - tip.offsetWidth - 8);
+    tip.style.left = left + 'px'; tip.style.top = '8px';
+  }
+  function hideTip() { tip.style.display = 'none'; }
+
+  function render() {
+    var old = root.querySelector('svg'); if (old) old.remove();
+    var W = root.clientWidth, H = 240, m = {t: 18, r: 8, b: 26, l: 34};
+    var pw = W - m.l - m.r, ph = H - m.t - m.b, n = data.rows.length;
+    var maxTotal = Math.max.apply(null, data.rows.map(function (r) { return r.total; }));
+    var sc = niceScale(maxTotal), step = sc.step, yMax = step * sc.ticks;
+    var y = function (v) { return m.t + ph - v / yMax * ph; };
+    var svg = el('svg', {viewBox: '0 0 ' + W + ' ' + H, height: H});
+    root.insertBefore(svg, tip);
+
+    // 网格与 y 轴刻度
+    for (var i = 0; i <= sc.ticks; i++) {
+      var v = step * i, yy = Math.round(y(v)) + 0.5;
+      el('line', {x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: i ? 'var(--grid)' : 'var(--baseline)', 'stroke-width': 1}, svg);
+      var t = el('text', {x: m.l - 6, y: yy + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--text-secondary)',
+                          style: 'font-variant-numeric:tabular-nums'}, svg);
+      t.textContent = v;
+    }
+    var band = pw / n, bw = Math.min(24, Math.max(4, band * 0.62));
+    var every = Math.max(1, Math.ceil(n * 44 / pw));
+    var lastIdx = -1, maxIdx = -1;
+    data.rows.forEach(function (r, i) { if (r.total) { lastIdx = i; if (maxIdx < 0 || r.total > data.rows[maxIdx].total) maxIdx = i; } });
+
+    data.rows.forEach(function (row, i) {
+      var bx = m.l + i * band, x = bx + (band - bw) / 2, top = -1, below = 0;
+      var segs = [];
+      row.values.forEach(function (v, s) { if (v) segs.push(s); });
+      segs.forEach(function (s, k) {
+        var y0 = y(below), y1 = y(below + row.values[s]);
+        below += row.values[s];
+        var bottom = k > 0 ? y0 - 2 : y0;             // 段与段之间 2px 表面间隙
+        var hgt = Math.max(1, bottom - y1);
+        if (k === segs.length - 1) {
+          el('path', {d: colPath(x, y1, bw, hgt, 4), fill: colors[s]}, svg);
+        } else {
+          el('rect', {x: x, y: y1, width: bw, height: hgt, fill: colors[s]}, svg);
+        }
+        top = y1;
+      });
+      if ((i === maxIdx || i === lastIdx) && row.total) {   // 只标最高和最新两根
+        var lbl = el('text', {x: x + bw / 2, y: top - 5, 'text-anchor': 'middle', 'font-size': 11,
+                              fill: 'var(--text-primary)', 'font-weight': 600}, svg);
+        lbl.textContent = row.total;
+      }
+      if ((n - 1 - i) % every === 0) {
+        var xl = el('text', {x: bx + band / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 11,
+                             fill: 'var(--text-secondary)'}, svg);
+        xl.textContent = row.short;
+      }
+      var hit = el('rect', {x: bx, y: m.t, width: band, height: ph, class: 'band', tabindex: row.total ? 0 : -1,
+                            'aria-label': row.label + ' 共 ' + row.total + ' 条'}, svg);
+      var on = function () { if (row.total) showTip(row, bx, band, W); };
+      hit.addEventListener('pointerenter', on); hit.addEventListener('focus', on);
+      hit.addEventListener('pointerleave', hideTip); hit.addEventListener('blur', hideTip);
+    });
+  }
+  render();
+  var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(render, 120); });
+})();
+</script>
+{% endblock %}

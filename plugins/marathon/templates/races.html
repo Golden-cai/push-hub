@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}马拉松赛事{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>🏃 马拉松赛事 <span class="muted" style="font-weight:normal;font-size:13px">数据来源：中国田协赛事日历</span></h2>
+  <p class="muted">{{ last or '尚未同步' }}</p>
+  <form class="inline" method="post" action="{{ plugin_url('/sync') }}"><button class="primary">立即同步</button></form>
+  <a class="btn" href="/plugins/marathon/settings">筛选与提醒设置</a>
+</div>
+
+{% if events %}
+<div class="card">
+  <h3>关注赛事的近期节点</h3>
+  <table>
+  {% for t, label, name in events %}
+  <tr><td style="width:150px">{{ t.strftime('%Y-%m-%d') if label == '比赛日' else t.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td style="width:110px"><span class="tag">{{ label }}</span></td><td>{{ name }}</td></tr>
+  {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <form method="get" class="row" style="align-items:end">
+    <div><label>范围</label><select name="scope">
+      <option value="matched" {{ 'selected' if scope == 'matched' }}>符合筛选条件</option>
+      <option value="followed" {{ 'selected' if scope == 'followed' }}>只看已关注</option>
+      <option value="all" {{ 'selected' if scope == 'all' }}>全部（{{ total }}）</option>
+    </select></div>
+    <div><label>搜索</label><input type="text" name="q" value="{{ q }}" placeholder="名称或城市"></div>
+    <div><button>筛选</button></div>
+  </form>
+  <table style="margin-top:10px">
+  <tr><th style="width:100px">比赛日期</th><th>赛事</th><th>地点</th><th>项目</th><th>等级</th><th style="width:150px">报名</th><th style="width:130px"></th></tr>
+  {% for it in races %}{% set r = it.race %}{% set row = it.row %}
+  <tr>
+    <td>{{ r.race_date }}</td>
+    <td>{% if row.followed %}⭐ {% endif %}<a href="{{ plugin_url('/race/' ~ r.race_id) }}">{{ r.name }}</a>
+      {% if it.new %}<span class="tag on">新</span>{% endif %}
+      {% if row.missing %}<span class="tag off">已从日历消失</span>{% endif %}
+      {% if row.custom %}<span class="tag">手动添加</span>{% endif %}</td>
+    <td>{{ r.place }}</td>
+    <td>{{ r.items | join('/') }}</td>
+    <td>{{ r.grade }}</td>
+    <td class="muted" style="font-size:12px">
+      {% if row.reg_open_at %}开 {{ row.reg_open_at }}<br>{% endif %}
+      {% if row.reg_close_at %}截 {{ row.reg_close_at }}{% endif %}</td>
+    <td>
+      <form class="inline" method="post" action="{{ plugin_url('/race/' ~ r.race_id ~ '/follow') }}">
+        <input type="hidden" name="back_to" value="/?scope={{ scope }}&q={{ q }}">
+        <button class="small {{ '' if row.followed else 'primary' }}">{{ '取消关注' if row.followed else '关注' }}</button></form>
+      {% if not row.custom %}<a class="btn small" href="{{ r.url }}" target="_blank" rel="noopener">官网</a>{% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted">没有符合条件的赛事。{% if not last %}先点“立即同步”。{% endif %}</td></tr>
+  {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>手动添加赛事</h3>
+  <p class="muted">不在田协日历里的赛事（如海外大满贯、越野赛）可以手动添加，同样能设置报名提醒。</p>
+  <form method="post" action="{{ plugin_url('/add') }}" class="row" style="align-items:end">
+    <div><label>名称</label><input type="text" name="name" required></div>
+    <div><label>比赛日期</label><input type="text" name="race_date" placeholder="2027-03-01" pattern="\d{4}-\d{2}-\d{2}" required></div>
+    <div><label>地点</label><input type="text" name="place"></div>
+    <div><button class="primary">添加并设置</button></div>
+  </form>
+</div>
+{% endblock %}

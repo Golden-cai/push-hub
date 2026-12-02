@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}通道类型{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>通道类型</h2>
+  <p class="muted">每种推送服务就是一份 JSON 配置：要填哪些令牌、怎么拼 HTTP 请求、怎么判断成功。
+  内置预设可以“复制”后修改；自定义类型如果和预设同名，会覆盖预设（接口变了可以自己修，不用等更新）。</p>
+  <table>
+  <tr><th>名称</th><th>type</th><th>来源</th><th>需要填写</th><th>使用中</th><th style="width:150px"></th></tr>
+  {% for t, ct in types.items() %}
+  <tr>
+    <td>{{ ct.label }}</td>
+    <td><code>{{ t }}</code></td>
+    <td>{% if ct.origin == 'custom' %}<span class="tag on">自定义</span>{% elif ct.origin == 'preset' %}<span class="tag">内置</span>{% else %}<span class="tag">插件</span>{% endif %}</td>
+    <td class="muted">{{ ct.fields | map(attribute='label') | join('、') or '—' }}</td>
+    <td>{{ used.get(t, 0) }}</td>
+    <td>
+      {% if ct.spec %}
+        {% if ct.origin == 'custom' %}<a class="btn small" href="/channel-types?edit={{ t }}#editor">编辑</a>
+        <form class="inline" method="post" action="/channel-types/{{ t }}/delete" onsubmit="return confirm('删除自定义类型 {{ ct.label }}？')"><button class="small danger">删除</button></form>
+        {% else %}<a class="btn small" href="/channel-types?copy={{ t }}#editor">查看 / 复制</a>{% endif %}
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </table>
+  {% if hidden_presets %}
+  <p class="muted" style="margin-top:10px">config.json 的 <code>channel_presets</code> 只启用了上面这些内置预设，
+  另有 {{ hidden_presets | length }} 个未启用：{{ hidden_presets | map(attribute=1) | join('、') }}。
+  需要时把对应 type 加进 <code>channel_presets</code>（或清空以启用全部）后重启。</p>
+  {% endif %}
+</div>
+
+<div class="card" id="editor">
+  <h2>编辑 / 新建自定义类型</h2>
+  {% if error %}<div class="msg" style="background:#ffebe9;border-color:#ff818266">{{ error }}</div>{% endif %}
+  <form method="post" action="/channel-types">
+    <textarea name="spec_text" style="min-height:380px;font-family:ui-monospace,Consolas,monospace;font-size:13px" spellcheck="false">{{ spec_text }}</textarea>
+    <p><button name="action" value="preview">预览请求</button> <button class="primary" name="action" value="save">保存</button></p>
+  </form>
+  {% if preview %}
+  <h3>预览（用示例值渲染，不会真的发送）</h3>
+  <pre>{{ preview.method }} {{ preview.url }}
+{% for k, v in preview.headers.items() %}{{ k }}: {{ v }}
+{% endfor %}
+{{ preview.body }}</pre>
+  {% endif %}
+  <details>
+    <summary>配置说明</summary>
+    <pre>{% raw %}type          唯一标识（字母数字下划线）。与内置预设同名 = 覆盖预设
+label / help  显示名称 / 添加通道时的说明
+fields        需要用户填写的字段 [{"key","label","placeholder","required"}]
+request.method     GET / POST / PUT / PATCH
+request.url        请求地址，可用模板
+request.headers    请求头，值为空的会被去掉
+request.body_type  json（默认）/ form / text / none
+request.body       json/form 时是对象（每个字符串值都可用模板），text 时是字符串
+request.omit_empty 默认 true：去掉渲染后为空字符串的字段
+success            {"path": "code", "equals": 0}，equals 可以是列表；不写则 HTTP 2xx 即成功
+error_path         失败时从返回 JSON 中取错误信息的路径，如 "msg"、"data.error"
+
+模板语法为 Jinja2，可用变量：
+  你定义的字段（如 {{ token }}）
+  {{ title }} {{ content }} {{ url }}（消息链接，可能为空）
+  {{ markdown }}  内容 + “[查看详情](链接)”
+  {{ text }}      标题 + 内容 + 链接 的纯文本
+  {{ now_ts }} / {{ now_ms }}  当前秒 / 毫秒时间戳
+过滤器与函数：
+  {{ x | urlpath }}  URL 编码（含 /）   {{ x | urlencode }}  URL 编码
+  {{ x | truncate(32, true, '…', 0) }}  截断   {{ x | json }}  转 JSON 字符串
+  {{ hmac_sha256_b64(key, msg) }}  HMAC-SHA256 后 Base64，用于加签
+  {% if x %}…{% endif %}  条件{% endraw %}</pre>
+  </details>
+</div>
+{% endblock %}

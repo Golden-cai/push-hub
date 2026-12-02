@@ -1,0 +1,13 @@
+{
+  "host": "0.0.0.0",
+  "port": 8080,
+  "username": "admin",
+  "password": "改成你的后台密码",
+  "api_token": "改成一串随机字符，供 /api/push 调用",
+  "timezone": "Asia/Shanghai",
+  "db_path": "data/pushhub.db",
+  "plugins_dir": "plugins",
+  "public_url": "",
+  "allow_plugin_upload": true,
+  "channel_presets": ["wxpusher_app", "wxpusher"]
+}

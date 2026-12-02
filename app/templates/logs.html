@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}推送记录{% endblock %}
+{% block content %}
+<div class="card">
+  <form method="get" class="row" style="align-items:end">
+    <div><label>来源</label><select name="source"><option value="">全部</option>
+      {% for k, v in sources %}<option value="{{ k }}" {{ 'selected' if k == source }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label class="checks"><label><input type="checkbox" name="failed" value="1" {{ 'checked' if failed }}> 只看失败</label></label></div>
+    <div><button>筛选</button></div>
+  </form>
+</div>
+<div class="card">
+  {% include "_log_table.html" %}
+  <p>
+  {% if page > 1 %}<a class="btn small" href="?source={{ source }}&failed={{ failed }}&page={{ page - 1 }}">上一页</a>{% endif %}
+  {% if has_next %}<a class="btn small" href="?source={{ source }}&failed={{ failed }}&page={{ page + 1 }}">下一页</a>{% endif %}
+  </p>
+  <p class="muted">失败原因：把鼠标悬停在“失败”上查看。</p>
+</div>
+{% endblock %}

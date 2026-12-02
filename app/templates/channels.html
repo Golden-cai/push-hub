@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}推送通道{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>推送通道</h2>
+  <table>
+  <tr><th>名称</th><th>类型</th><th>接收来源</th><th>状态</th><th style="width:250px">操作</th></tr>
+  {% for c in channels %}
+  <tr>
+    <td>{{ c.name }}</td>
+    <td>{{ types[c.type].label if c.type in types else c.type }}</td>
+    <td>{% if c.sources %}{% for s in c.sources.split(',') %}<span class="tag">{{ s }}</span>{% endfor %}{% else %}<span class="muted">全部</span>{% endif %}</td>
+    <td>{% if c.enabled %}<span class="tag on">启用</span>{% else %}<span class="tag off">停用</span>{% endif %}</td>
+    <td>
+      <form class="inline" method="post" action="/channels/{{ c.id }}/test"><button class="small">测试</button></form>
+      <a class="btn small" href="/channels/{{ c.id }}/edit">编辑</a>
+      <form class="inline" method="post" action="/channels/{{ c.id }}/toggle"><button class="small">{{ '停用' if c.enabled else '启用' }}</button></form>
+      <form class="inline" method="post" action="/channels/{{ c.id }}/delete" onsubmit="return confirm('删除通道 {{ c.name }}？')"><button class="small danger">删除</button></form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">还没有通道，先在下面添加一个。</td></tr>
+  {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>{{ '编辑通道' if edit else '添加通道' }}</h2>
+  <form method="post" action="/channels">
+    {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
+    <div class="row">
+      <div><label>类型</label>
+        <select name="type" id="ctype" onchange="showType()">
+        {% for origin, glabel in [('preset', '内置预设'), ('custom', '自定义'), ('plugin', '插件提供')] %}
+          {% set group = types.values() | selectattr('origin', 'equalto', origin) | list %}
+          {% if group %}<optgroup label="{{ glabel }}">
+          {% for ct in group %}<option value="{{ ct.type }}" {{ 'selected' if edit and edit.type == ct.type }}>{{ ct.label }}</option>{% endfor %}
+          </optgroup>{% endif %}
+        {% endfor %}
+        </select>
+        <div class="muted">没有你要的服务？到 <a href="/channel-types">通道类型</a> 用 JSON 配置一个，不用改代码。</div></div>
+      <div><label>名称</label><input type="text" name="name" value="{{ edit.name if edit else '' }}" placeholder="例如：我的微信"></div>
+    </div>
+    {% for t, ct in types.items() %}
+    <fieldset class="tfields" data-type="{{ t }}" style="border:0;padding:0;margin:0">
+      <p class="muted">{{ ct.help }}</p>
+      {% for f in ct.fields %}
+      <label>{{ f.label }}{% if not f.required %} <span class="muted">（可选）</span>{% endif %}</label>
+      <input type="text" name="cfg_{{ f.key }}" placeholder="{{ f.placeholder }}"
+             value="{{ edit_cfg.get(f.key, '') if edit and edit.type == t else '' }}">
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+    <label>接收哪些来源的消息 <span class="muted">（都不勾 = 全部）</span></label>
+    <div class="checks">
+    {% set chosen = (edit.sources.split(',') if edit and edit.sources else []) %}
+    {% for k, v in sources %}<label><input type="checkbox" name="sources" value="{{ k }}" {{ 'checked' if k in chosen }}> {{ v }}</label>{% endfor %}
+    </div>
+    <p><button class="primary">保存</button> {% if edit %}<a class="btn" href="/channels">取消</a>{% endif %}</p>
+  </form>
+</div>
+<script>
+function showType(){
+  var t=document.getElementById('ctype').value;
+  document.querySelectorAll('.tfields').forEach(function(fs){
+    var on=fs.dataset.type===t; fs.style.display=on?'':'none';
+    fs.querySelectorAll('input').forEach(function(i){i.disabled=!on});
+  });
+}
+showType();
+</script>
+{% endblock %}

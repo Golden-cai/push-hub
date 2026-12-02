@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ race.name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>{{ race.name }}</h2>
+  <p>比赛日期：{{ race.race_date }}　地点：{{ race.place }}　项目：{{ race.items | join('/') or '—' }}　等级：{{ race.grade or '—' }}
+  {% if not row.custom %}　<a href="{{ race.url }}" target="_blank" rel="noopener">田协赛事页 ↗</a>{% endif %}</p>
+  {% if row.missing %}<p class="bad">该赛事已从田协日历消失，可能延期、取消或改名。</p>{% endif %}
+  <form method="post">
+    <label class="checks"><label><input type="checkbox" name="followed" value="1" {{ 'checked' if row.followed }}> 关注此赛事（开启下面的提醒和比赛日倒计时）</label></label>
+    <p class="muted">田协日历不提供报名时间。从赛事公众号/官网看到报名安排后填在这里，到点会按设置的提前量推送。</p>
+    <div class="row">
+      <div><label>报名开始</label><input type="datetime-local" name="reg_open_at" value="{{ (row.reg_open_at or '').replace(' ', 'T') }}"></div>
+      <div><label>报名截止</label><input type="datetime-local" name="reg_close_at" value="{{ (row.reg_close_at or '').replace(' ', 'T') }}"></div>
+      <div><label>抽签结果公布</label><input type="datetime-local" name="draw_at" value="{{ (row.draw_at or '').replace(' ', 'T') }}"></div>
+    </div>
+    <label>备注</label>
+    <textarea name="note" placeholder="例如：报名入口 xx 小程序；需要上传完赛证书">{{ row.note }}</textarea>
+    <p><button class="primary">保存</button> <a class="btn" href="{{ plugin_url('/') }}">返回列表</a>
+    {% if row.custom %}<button class="danger" name="delete" value="1" onclick="return confirm('删除该赛事？')">删除</button>{% endif %}</p>
+  </form>
+</div>
+{% endblock %}
